@@ -28,6 +28,10 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+# Cloudflare's Browser Integrity Check answers Python's default user agent with 403 (error 1010).
+USER_AGENT = "feedback-polls-loader/1.0"
+
+
 def strip_notes(value: Any) -> Any:
     if isinstance(value, dict):
         return {k: strip_notes(v) for k, v in value.items() if not k.startswith("_")}
@@ -45,7 +49,8 @@ class Admin:
     def login(self, password: str) -> None:
         body = urllib.parse.urlencode({"password": password, "next": "/admin"}).encode()
         req = urllib.request.Request(f"{self.base}/admin/login", data=body, headers={
-            "Content-Type": "application/x-www-form-urlencoded", "Origin": self.base})
+            "Content-Type": "application/x-www-form-urlencoded", "Origin": self.base,
+            "User-Agent": USER_AGENT})
         try:
             self.opener.open(req)
         except urllib.error.HTTPError as exc:
@@ -56,7 +61,7 @@ class Admin:
         data = None if payload is None else json.dumps(payload).encode()
         req = urllib.request.Request(f"{self.base}/admin/api{path}", data=data, method=method,
                                      headers={"Content-Type": "application/json",
-                                              "Origin": self.base})
+                                              "Origin": self.base, "User-Agent": USER_AGENT})
         try:
             with self.opener.open(req) as res:
                 text = res.read().decode()
