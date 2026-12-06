@@ -342,6 +342,10 @@ def main() -> int:
                 phones[1].get_by_test_id("closed")).to_be_visible(timeout=WAIT))
             shot(phones[1], "phone-closed")
             step("CSV export", lambda: csv_check(admin_page, admin, pres["id"]))
+            # Stop the presenter's and phones' polling first: a poll landing after the delete
+            # gets the designed 404, which Chrome logs as a console error.
+            for page in (present, *phones):
+                page.close()
             step("admin deletes the presentation", lambda: delete_in_ui(admin_page))
             gone = admin.req.get(f"{BASE}/api/p/{code}").status
             check("deleted code is gone for phones", gone == 404, str(gone))
