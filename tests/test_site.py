@@ -79,7 +79,21 @@ def test_public_pages_are_served(admin: TestClient) -> None:
         res = admin.get(path, follow_redirects=False)
         assert res.status_code == 200, path
         assert _is_html(res), path
-        assert res.headers["cache-control"] == "no-cache", path
+        assert res.headers["cache-control"] == "no-cache, no-transform", path
+
+
+def test_html_pages_forbid_proxy_rewrites(admin: TestClient, client: TestClient) -> None:
+    # Cloudflare's Web Analytics injects a third-party beacon into HTML unless the page says
+    # no-transform. The privacy page promises no tracking, so every HTML page says it.
+    code = create(admin)["code"]
+    pages = [admin.get(path, follow_redirects=False)
+             for path in ("/", "/privacy", f"/{code}", f"/present/{code}", "/admin", "/no-such-page")]
+    pages += [client.get("/admin/login"),
+              client.post("/admin/login", data={"password": "nope"}, follow_redirects=False)]
+    for res in pages:
+        assert _is_html(res), res.url
+        directives = {d.strip() for d in res.headers["cache-control"].split(",")}
+        assert {"no-cache", "no-transform"} <= directives, (res.url, directives)
 
 
 def test_home_has_no_code_box(client: TestClient) -> None:
@@ -370,7 +384,7 @@ def test_verification_meta_tag(tmp_path: Path) -> None:
         assert res.text.count(tag) == 1
         head = res.text.lower().split("</head>")[0]
         assert tag.lower() in head
-        assert res.headers["cache-control"] == "no-cache"
+        assert res.headers["cache-control"] == "no-cache, no-transform"
         assert "google-site-verification" not in client.get("/privacy").text
 
 

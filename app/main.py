@@ -201,6 +201,12 @@ def _install_errors(app: FastAPI) -> None:
             response.headers.setdefault("Cache-Control", "no-store")
         elif path.startswith("/static/"):
             response.headers.setdefault("Cache-Control", "no-cache")
+        if response.headers.get("content-type", "").startswith("text/html"):
+            # no-transform: a CDN may not rewrite the page. Without it Cloudflare's Web Analytics
+            # injects a third-party beacon, and the privacy page promises no tracking.
+            cache = response.headers.get("Cache-Control", "no-cache")
+            if "no-transform" not in cache:
+                response.headers["Cache-Control"] = f"{cache}, no-transform"
         if path.startswith(NOINDEX_PREFIXES):
             response.headers.setdefault("X-Robots-Tag", "noindex, nofollow")
         return response
