@@ -1,0 +1,6 @@
+# Lint settings for `uvx ruff check app tests scripts`.
+line-length = 100
+
+[lint.flake8-bugbear]
+# FastAPI declares request parameters as Body()/Query()/Form() defaults; that is its idiom.
+extend-immutable-calls = ["fastapi.Body", "fastapi.Query", "fastapi.Form", "fastapi.Depends"]

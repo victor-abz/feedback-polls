@@ -267,9 +267,8 @@ def clean_answer(slide: dict[str, Any], value: Any) -> Any:
     elif kind in ("likert", "star_rating"):
         if is_int(value) and 1 <= value <= 5:
             return int(value)
-    elif kind == "scale_10":
-        if is_int(value) and 0 <= value <= 10:
-            return int(value)
+    elif kind == "scale_10" and is_int(value) and 0 <= value <= 10:
+        return int(value)
     raise Invalid("invalid")
 
 

@@ -1,0 +1,6 @@
+# Caddy gets and renews the certificate for SITE_HOST itself; ports 80 and 443 must be open.
+# No `log` directive on purpose: no access log, so visitors' addresses never reach disk.
+{$SITE_HOST} {
+	encode zstd gzip
+	reverse_proxy app:8000
+}

@@ -17,8 +17,9 @@ import os
 import re
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from playwright.sync_api import BrowserContext, ConsoleMessage, Page, expect, sync_playwright
 
@@ -184,8 +185,8 @@ def run_slides(present: Page, phones: list[Page], admin: Admin, pres: dict[str, 
         check(f"slide {index} ({kind}) reached every phone", True)
         if kind == "single_choice":
             phones[1].get_by_test_id("lang-rw").click()
-            step("phone switches the question to Kinyarwanda", lambda: expect(
-                phones[1].get_by_test_id("question")).to_contain_text(slide["text"]["rw"]))
+            step("phone switches the question to Kinyarwanda", lambda s=slide: expect(
+                phones[1].get_by_test_id("question")).to_contain_text(s["text"]["rw"]))
             phones[1].get_by_test_id("lang-en").click()
         if kind == "likert":
             ctl(present, "voting")
@@ -195,15 +196,16 @@ def run_slides(present: Page, phones: list[Page], admin: Admin, pres: dict[str, 
             step("reopening voting brings the question back", lambda: expect(
                 phones[2].get_by_test_id("question")).to_be_visible(timeout=WAIT))
         for i, phone in enumerate(phones):
-            step(f"phone {i + 1} answers {kind}", lambda p=phone, i=i: answer(p, slide, i))
+            step(f"phone {i + 1} answers {kind}",
+                 lambda p=phone, i=i, s=slide: answer(p, s, i))
         shot(phones[0], f"phone-slide-{index}-{kind}")
         step(f"presenter counts 3 responses on {kind}", lambda: expect(
             present.get_by_test_id("response-count")).to_contain_text(
                 re.compile(r"\b3\b"), timeout=WAIT))
         if kind == "single_choice":
-            def change() -> None:
+            def change(s: dict[str, Any] = slide) -> None:
                 phones[0].get_by_test_id("change-btn").click()
-                phones[0].get_by_test_id(f"option-{slide['options'][1]['id']}").click()
+                phones[0].get_by_test_id(f"option-{s['options'][1]['id']}").click()
                 send(phones[0])
             step("phone 1 changes its answer", change)
             ctl(present, "results")
@@ -214,7 +216,7 @@ def run_slides(present: Page, phones: list[Page], admin: Admin, pres: dict[str, 
                 present.get_by_test_id("results")).to_be_visible(timeout=WAIT))
         if kind == "word_cloud":
             step("presenter hides a word", lambda: present.get_by_test_id("word").filter(
-                has_text=re.compile(r"\bclear\b", re.I)).first.click())
+                has_text=re.compile(r"\bclear\b", re.IGNORECASE)).first.click())
         if kind == "open_text":
             step("presenter shows 3 text cards", lambda: expect(
                 present.get_by_test_id("text-card")).to_have_count(3, timeout=WAIT))

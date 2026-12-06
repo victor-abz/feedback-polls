@@ -112,3 +112,16 @@ uvicorn runs with `--proxy-headers` (trusting only `FORWARDED_ALLOW_IPS`) and `-
 so request lines with addresses are not logged. Rate limits key on the TCP peer; the app reads
 `CF-Connecting-IP` only when that peer is a Cloudflare address, and never `X-Real-IP` or a raw
 `X-Forwarded-For`. Request bodies are capped at 64 KiB.
+
+### On a VPS of its own
+
+`deploy/` runs the app behind Caddy, which obtains and renews the TLS certificate itself and keeps
+no access log. Point the domain's A record at the server and open ports 80 and 443, then:
+
+```bash
+cp deploy/env.example deploy/.env && chmod 600 deploy/.env   # fill in the values
+docker compose -f deploy/compose.yml up -d --build
+```
+
+Give it a server of its own: when a host suspends a server over an abuse report, every site on it
+goes down.

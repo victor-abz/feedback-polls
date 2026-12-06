@@ -220,10 +220,10 @@ function mountSettings(root, pres) {
   let busy = false;
   const title = h("input", { class: "input w-full ed-in", id: "set-title", maxlength: "200", "data-testid": "settings-title", value: pres.title || "" });
   const langs = langPicker("set-langs", pres.languages);
-  const colour = h("input", { type: "color", class: "ad-colour", id: "set-accent", value: pres.accent || "#1a4be0" });
+  const colour = h("input", { type: "color", class: "ad-colour", id: "set-accent", value: pres.accent || "#b3401b" });
   const colourNote = h("span", { class: "ad-note" });
   let accent = pres.accent || "";
-  const reset = h("button", { type: "button", class: "btn btn-ghost btn-xs", onclick: () => { accent = ""; colour.value = "#1a4be0"; changed(); } }, "Use default");
+  const reset = h("button", { type: "button", class: "btn btn-ghost btn-xs", onclick: () => { accent = ""; colour.value = "#b3401b"; changed(); } }, "Use default");
   const statusSet = h("fieldset", { class: "ad-radios" }, h("legend", { class: "ed-label" }, "Status"),
     [["open", "Open", "People can join and answer."], ["closed", "Closed", "Phones show that the presentation has ended; no new answers."]]
       .map(([v, label, note]) => h("label", { class: "ad-radio" },

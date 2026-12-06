@@ -61,7 +61,7 @@ def test_live_view_reports_presence(admin: TestClient, phone: TestClient,
     for _ in range(3):
         state(phone, one["code"], new_id())
     state(phone, two["code"], new_id())
-    live = lambda pid: admin.get(f"/admin/api/presentations/{pid}/live").json()  # noqa: E731
+    live = lambda pid: admin.get(f"/admin/api/presentations/{pid}/live").json()
     assert live(one["id"])["present"] == 3 and live(two["id"])["present"] == 1
     clock.advance(20)
     assert live(one["id"])["present"] == 0

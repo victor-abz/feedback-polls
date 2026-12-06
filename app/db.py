@@ -8,7 +8,7 @@ import sqlite3
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -71,7 +71,7 @@ _path: Path | None = None
 
 def now() -> str:
     """UTC timestamp, ISO 8601 to the second, sortable as text."""
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def loads(text: str | None, default: Any) -> Any:
@@ -167,7 +167,7 @@ def init(path: Path, uploads: Path | None = None) -> None:
                 _migrate(conn)
             else:
                 conn.executescript(TABLES)
-            cutoff = (datetime.now(timezone.utc) - REQUEST_TTL).strftime("%Y-%m-%dT%H:%M:%SZ")
+            cutoff = (datetime.now(UTC) - REQUEST_TTL).strftime("%Y-%m-%dT%H:%M:%SZ")
             pruned = conn.execute("DELETE FROM requests WHERE created_at < ?", (cutoff,)).rowcount
             if pruned:
                 logger.info("pruned %d request ids older than %s", pruned, REQUEST_TTL)

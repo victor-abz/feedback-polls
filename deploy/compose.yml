@@ -1,0 +1,34 @@
+# One small VPS of its own: Caddy terminates TLS and proxies to the app on the Docker network.
+#   cp deploy/env.example deploy/.env && chmod 600 deploy/.env   # then fill in the values
+#   docker compose -f deploy/compose.yml up -d --build
+services:
+  app:
+    build: ..
+    image: feedback-polls
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - data:/data
+
+  caddy:
+    image: caddy:2.10
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_HOST: ${SITE_HOST:?set SITE_HOST in deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  data:
+  caddy_data:
+  caddy_config:

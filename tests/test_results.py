@@ -129,7 +129,7 @@ def test_answers_are_normalised(admin: TestClient) -> None:
 def read_csv(admin: TestClient, pid: int) -> list[list[str]]:
     res = admin.get(f"/admin/presentations/{pid}/responses.csv")
     assert res.status_code == 200
-    assert res.content.startswith("﻿".encode("utf-8"))
+    assert res.content.startswith("﻿".encode())
     return list(csv.reader(io.StringIO(res.content.decode("utf-8-sig"))))
 
 

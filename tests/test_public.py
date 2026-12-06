@@ -5,8 +5,9 @@ from __future__ import annotations
 import asyncio
 import json
 from collections import deque
+from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Any, Callable, Iterator
+from typing import Any
 
 import httpx
 import pytest
@@ -17,8 +18,19 @@ from starlette.types import Message, Receive, Scope, Send
 
 from app.main import create_app
 from app.security import MAX_BODY, BodyLimit, RateLimiter, client_ip
-from tests.conftest import (ORIGIN, PASSWORD, FakeClock, add_slide, control, create, from_ip,
-                            make_settings, new_id, respond, state)
+from tests.conftest import (
+    ORIGIN,
+    PASSWORD,
+    FakeClock,
+    add_slide,
+    control,
+    create,
+    from_ip,
+    make_settings,
+    new_id,
+    respond,
+    state,
+)
 
 
 def test_summary(admin: TestClient, phone: TestClient) -> None:
@@ -220,7 +232,7 @@ def test_rate_limit(tmp_path: Path) -> None:
 
 
 def test_default_rate_limit_fits_a_room(settings: object) -> None:
-    assert getattr(settings, "write_limit_per_minute") >= 600
+    assert settings.write_limit_per_minute >= 600
 
 
 def test_deleted_presentation_is_gone_for_phones(admin: TestClient, phone: TestClient) -> None:
@@ -321,7 +333,7 @@ def test_new_devices_per_ip_per_slide(tmp_path: Path) -> None:
 
 
 def test_default_device_cap_fits_a_room(settings: object) -> None:
-    assert getattr(settings, "new_devices_per_ip_per_slide") == 200
+    assert settings.new_devices_per_ip_per_slide == 200
 
 
 # --- Guessing codes -------------------------------------------------------------------------------

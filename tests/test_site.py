@@ -40,6 +40,32 @@ def test_neutral_wording() -> None:
     assert not hits, "banned wording:\n" + "\n".join(hits)
 
 
+HEX_RE = re.compile(r"#([0-9a-fA-F]{6})\b")
+BRAND_RE = re.compile(r"--color-(?:primary|accent):\s*(#[0-9a-fA-F]{6})")
+
+
+def _is_blue(colour: str) -> bool:
+    """True for a saturated blue: the hue of Facebook, Messenger, Microsoft or bank logins."""
+    r, g, b = (int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    high, low = max(r, g, b), min(r, g, b)
+    if high - low < 0.25 or high != b:
+        return False
+    hue = (60 * ((r - g) / (high - low)) + 240) % 360
+    return 190 <= hue <= 260
+
+
+def test_brand_colours_are_not_blue() -> None:
+    # A blue tile plus a blue button is the look-alike that got the old site flagged as
+    # phishing, so the theme and the favicon keep clear of blue. Presenters may still
+    # pick their own accent per presentation.
+    theme = BRAND_RE.findall((APP_DIR / "styles" / "app.css").read_text(encoding="utf-8"))
+    favicon = ["#" + h for h in HEX_RE.findall(
+        (APP_DIR / "static" / "favicon.svg").read_text(encoding="utf-8"))]
+    assert len(theme) == 4 and favicon
+    assert not [c for c in theme + favicon if _is_blue(c)]
+    assert _is_blue("#1a4be0") and _is_blue("#5b84ff") and not _is_blue("#b3401b")
+
+
 def test_wording_pattern_catches_variants() -> None:
     for text in ("Sign In", "sign-in", "TRAINING", "the Ministry app", "Government  office"):
         assert BANNED_RE.search(text), text
@@ -196,6 +222,15 @@ def test_wrong_password(client: TestClient) -> None:
     assert res.status_code == 401
     assert "Wrong password." in res.text and 'aria-invalid="true"' in res.text
     assert "fb_admin" not in res.headers.get("set-cookie", "")
+
+
+def test_failed_login_log_has_no_address(client: TestClient,
+                                         caplog: pytest.LogCaptureFixture) -> None:
+    # The privacy page promises that IP addresses never reach disk, and logs do.
+    with caplog.at_level(logging.WARNING, logger="app.main"):
+        client.post("/admin/login", data={"password": "nope"}, follow_redirects=False)
+    assert "failed admin login" in caplog.text
+    assert "testclient" not in caplog.text
 
 
 def test_login_rate_limit(client: TestClient) -> None:

@@ -13,7 +13,7 @@ const MESSAGES = {
   invalid_settings: "One of the slide settings is out of range.",
   invalid_type: "Unknown slide type.",
   invalid_languages: "Choose at least one language.",
-  invalid_accent: "The accent colour must look like #1a4be0.",
+  invalid_accent: "The accent colour must look like #b3401b.",
   invalid_status: "The status must be open or closed.",
   type_locked: "A slide keeps the type it was created with.",
   rate_limited: "Too many requests. Wait a moment and try again.",

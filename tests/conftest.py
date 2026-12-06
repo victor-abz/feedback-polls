@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import shutil
 import uuid
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 import httpx
 import pytest
@@ -39,9 +40,10 @@ def static_copy(tmp_path: Path) -> Path:
 
 
 def make_settings(tmp_path: Path, **overrides: Any) -> Settings:
-    values: dict[str, Any] = dict(
-        data_dir=tmp_path / "data", public_url="http://testserver", admin_password=PASSWORD,
-        session_secret="s" * 48, static_dir=static_copy(tmp_path))
+    values: dict[str, Any] = {
+        "data_dir": tmp_path / "data", "public_url": "http://testserver",
+        "admin_password": PASSWORD, "session_secret": "s" * 48,
+        "static_dir": static_copy(tmp_path)}
     values.update(overrides)
     return Settings(**values)
 

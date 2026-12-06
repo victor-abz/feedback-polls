@@ -18,8 +18,14 @@ from urllib.parse import quote
 import segno
 from fastapi import FastAPI, Form, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse, PlainTextResponse,
-                               RedirectResponse, Response)
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    PlainTextResponse,
+    RedirectResponse,
+    Response,
+)
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import RequestResponseEndpoint
@@ -32,9 +38,22 @@ from .api_public import router as public_router
 from .config import Settings, load_settings
 from .exports import router as export_router
 from .presence import Presence
-from .security import (COOKIE, MAX_BODY, SESSION_SECONDS, BodyLimit, RateLimiter, client_ip,
-                       guard_lookup, is_admin, make_session, password_ok, record_miss,
-                       require_same_origin, safe_next, session_key)
+from .security import (
+    COOKIE,
+    MAX_BODY,
+    SESSION_SECONDS,
+    BodyLimit,
+    RateLimiter,
+    client_ip,
+    guard_lookup,
+    is_admin,
+    make_session,
+    password_ok,
+    record_miss,
+    require_same_origin,
+    safe_next,
+    session_key,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -275,7 +294,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return HTMLResponse(_login_page(next_url, "Too many attempts. Wait five minutes, "
                                                       "then try again."), status_code=429)
         if not password_ok(settings.admin_password, password):
-            logger.warning("failed admin login from %s", client_ip(request))
+            # No address in the log: the privacy page says IPs never reach disk.
+            logger.warning("failed admin login")
             return HTMLResponse(_login_page(next_url, "Wrong password."), status_code=401)
         response = RedirectResponse(safe_next(next_url), status_code=303)
         key = session_key(settings.session_secret, settings.admin_password)

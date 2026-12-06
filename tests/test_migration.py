@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -123,7 +123,7 @@ def test_new_database_starts_empty(tmp_path: Path) -> None:
 def test_old_request_ids_are_pruned(tmp_path: Path) -> None:
     path = tmp_path / "feedback.db"
     db.init(path)
-    old = (datetime.now(timezone.utc) - timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    old = (datetime.now(UTC) - timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
     with db.writing() as conn:
         conn.execute("INSERT INTO requests (uuid, created_at) VALUES ('old', ?), ('new', ?)",
                      (old, db.now()))

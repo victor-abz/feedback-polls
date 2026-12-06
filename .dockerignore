@@ -22,3 +22,6 @@ app/styles
 .taste-skill
 README.md
 requirements-dev.txt
+
+# Server-side compose files and their .env
+deploy

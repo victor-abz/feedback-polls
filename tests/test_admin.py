@@ -243,7 +243,7 @@ def test_delete_and_move_slides(admin: TestClient, phone: TestClient) -> None:
     made = create(admin)
     pid = made["id"]
     ids = [add_slide(admin, pid, "likert")["id"] for _ in range(3)]
-    order = lambda out: [s["id"] for s in out["slides"]]  # noqa: E731
+    order = lambda out: [s["id"] for s in out["slides"]]
     out = admin.post(api(f"/slides/{ids[2]}/move"), json={"dir": "up"}).json()
     assert order(out) == [ids[0], ids[2], ids[1]]
     assert [s["position"] for s in out["slides"]] == [1, 2, 3]
