@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" data-theme="feedback">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f6f7">
+  <title>Feedback · Anonymous live polls for presentations</title>
+  <meta name="description" content="Feedback lets people in the room answer a presenter's questions from their phones, anonymously. Join by scanning the QR code on the screen.">
+  <link rel="stylesheet" href="/static/app.css">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <script type="module" src="/static/home.js"></script>
+</head>
+<body class="home bg-base-200">
+  <main class="home-main">
+    <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 20v-6M12 20V6M18 20v-9"/></svg></div>
+    <h1>Feedback</h1>
+    <p id="intro" data-i18n="intro">Answer a presenter's questions from your phone while the presentation is on. Answers are anonymous.</p>
+    <p class="home-msg" id="home-msg" role="status" data-testid="home-error" hidden></p>
+    <section class="home-card card card-border bg-base-100" aria-labelledby="how-title">
+      <h2 id="how-title" data-i18n="how_title">How to join</h2>
+      <p data-i18n="how_body">Scan the QR code on the presenter's screen, or type the address shown under it into your browser.</p>
+    </section>
+    <ul class="home-facts">
+      <li data-i18n="fact_install">No account and nothing to install.</li>
+      <li data-i18n="fact_anon">You are never asked for your name or other personal details.</li>
+      <li data-i18n="fact_totals">The presenter sees the combined results, not who gave which answer.</li>
+    </ul>
+    <div class="lang-switch" role="group" aria-label="Language" id="lang">
+      <button type="button" class="btn btn-ghost btn-sm" data-lang="en" lang="en" aria-pressed="true" data-testid="lang-en">English</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-lang="rw" lang="rw" aria-pressed="false" data-testid="lang-rw">Kinyarwanda</button>
+    </div>
+  </main>
+  <footer class="site-foot">
+    <p lang="en">Feedback is an independent tool run by Victor Abizeyimana. Answers are anonymous and no personal details are collected. · <a href="/privacy">Privacy</a></p>
+  </footer>
+</body>
+</html>

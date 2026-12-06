@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" data-theme="feedback">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>Feedback</title>
+  <meta name="description" content="Answer the question on the screen anonymously.">
+  <link rel="stylesheet" href="/static/app.css">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <script type="module" src="/static/vote.js"></script>
+</head>
+<body class="vote bg-base-200">
+  <header class="top">
+    <div class="top-inner">
+      <div class="title"><h1 id="vote-title" data-testid="vote-title">Feedback</h1></div>
+      <div class="lang" id="lang" role="group" aria-label="Language">
+        <button type="button" class="btn btn-ghost btn-sm" data-lang="en" aria-pressed="true" aria-label="EN, English" data-testid="lang-en">EN</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-lang="rw" aria-pressed="false" aria-label="RW, Kinyarwanda" data-testid="lang-rw">RW</button>
+      </div>
+    </div>
+  </header>
+  <main id="app" class="shell">
+    <section class="card card-border bg-base-100 msg-card"><p class="muted" data-i18n="loading">Loading…</p></section>
+  </main>
+  <div class="vote-msgs" aria-live="polite">
+    <p id="moved" class="vote-msg" data-testid="moved-on" hidden></p>
+    <p id="net" class="vote-msg net" hidden></p>
+  </div>
+  <div id="sr-status" class="sr-only" role="status" aria-live="polite"></div>
+  <noscript><p class="noscript">This page needs JavaScript. <span lang="rw">Uru rupapuro rukenera JavaScript.</span></p></noscript>
+  <footer class="site-foot">
+    <p lang="en">Feedback is an independent tool run by Victor Abizeyimana. Answers are anonymous and no personal details are collected. · <a href="/privacy">Privacy</a></p>
+  </footer>
+</body>
+</html>

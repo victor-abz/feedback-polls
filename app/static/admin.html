@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en" data-theme="feedback">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#ffffff">
+  <title>Feedback admin</title>
+  <link rel="stylesheet" href="/static/app.css">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <script type="module" src="/static/admin.js"></script>
+</head>
+<body class="ad bg-base-200">
+  <a class="ad-skip" href="#app">Skip to content</a>
+  <header class="ad-top">
+    <div class="ad-topin">
+      <a href="#/" class="ad-brand"><span class="ad-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 20v-6M12 20V6M18 20v-9"/></svg></span>Feedback admin</a>
+      <form method="post" action="/admin/logout"><button class="btn btn-ghost btn-sm" type="submit">Log out</button></form>
+    </div>
+  </header>
+  <main id="app" class="ad-main" tabindex="-1"><p class="muted">Loading…</p></main>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+</body>
+</html>

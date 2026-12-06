@@ -1,0 +1,16 @@
+{
+  "name": "feedback-app-ui",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Builds the self-hosted stylesheet and fonts for the feedback app.",
+  "scripts": {
+    "build:css": "node scripts/copy-fonts.mjs && tailwindcss -i ./app/styles/app.css -o ./app/static/app.css --minify",
+    "watch:css": "tailwindcss -i ./app/styles/app.css -o ./app/static/app.css --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "daisyui": "5.8.1",
+    "geist": "1.9.2",
+    "tailwindcss": "4.3.5"
+  }
+}
