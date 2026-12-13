@@ -191,8 +191,55 @@ def clean_slide(data: Any, current: dict[str, Any] | None = None) -> dict[str, A
         else:
             options = base["options"]
     settings = _settings(kind, data.get("settings"), base["settings"])
+    if kind in CHOICE_TYPES:
+        key = _answer_key(kind, data.get("settings"), base["settings"], options, settings)
+        if key is not None:
+            settings["correct"] = key
     return {"type": kind, "text": text, "help": help_text, "options": options,
             "settings": settings}
+
+
+def _answer_key(kind: str, sent: Any, base: dict[str, Any], options: list[dict[str, str]],
+                settings: dict[str, Any]) -> str | list[str] | None:
+    """The quiz answer key of a choice slide: one option id, or the ids of a multiple choice.
+
+    A key sent in the body must fit the options; a stored key keeps only the options that still
+    exist. None means the slide is a poll question, not a test question.
+    """
+    ids = [o["id"] for o in options]
+    strict = isinstance(sent, dict) and "correct" in sent
+    value = sent["correct"] if strict else base.get("correct")
+    if value is None or value == "" or value == []:
+        return None
+    if kind == "single_choice":
+        if isinstance(value, str) and value in ids:
+            return value
+        if strict:
+            raise Invalid("invalid_correct")
+        return None
+    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+        raise Invalid("invalid_correct")
+    if strict and (len(set(value)) != len(value) or any(v not in ids for v in value)):
+        raise Invalid("invalid_correct")
+    key = [oid for oid in ids if oid in value]
+    top = settings.get("max_choices")
+    if key and isinstance(top, int) and is_int(top) and len(key) > top:
+        if strict:
+            raise Invalid("invalid_correct")
+        return None
+    return key or None
+
+
+def is_quiz(slide: dict[str, Any]) -> bool:
+    """A test question: a choice slide with an answer key."""
+    return slide["type"] in CHOICE_TYPES and bool(slide["settings"].get("correct"))
+
+
+def is_right(slide: dict[str, Any], value: Any) -> bool:
+    key = slide["settings"].get("correct")
+    if slide["type"] == "single_choice":
+        return isinstance(value, str) and value == key
+    return isinstance(value, list) and isinstance(key, list) and sorted(value) == sorted(key)
 
 
 # --- stored slides --------------------------------------------------------------------------
@@ -236,7 +283,8 @@ def phone_view(slide: dict[str, Any], index: int, total: int) -> dict[str, Any]:
     return {"id": slide["id"], "type": slide["type"], "index": index, "total": total,
             "text": slide["text"], "help": slide["help"],
             "options": [{"id": o["id"], "en": o["en"], "rw": o["rw"]} for o in slide["options"]],
-            "settings": public_settings(slide), "voting_open": slide["voting_open"]}
+            "settings": public_settings(slide), "voting_open": slide["voting_open"],
+            "quiz": is_quiz(slide)}
 
 
 # --- answers --------------------------------------------------------------------------------

@@ -13,7 +13,7 @@ from fastapi.responses import Response
 
 from . import db, store
 from .security import guard_lookup, record_miss
-from .slides import Invalid, clean_answer, is_int
+from .slides import Invalid, clean_answer, is_int, is_quiz
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
@@ -120,15 +120,20 @@ def respond(code: str, request: Request, payload: Any = Body(None)) -> dict[str,
         payload.get("slide_id")
     if rid is None or device is None or not is_int(sid) or "value" not in payload:
         raise HTTPException(422, "invalid")
+    assert isinstance(sid, int)  # narrowed by is_int above
     with db.writing() as conn:
         row = _find(request, conn, code, ip)
         if conn.execute("SELECT 1 FROM requests WHERE uuid = ?", (rid,)).fetchone():
             return {"ok": True, "duplicate": True}
         if row["status"] != "open":
             raise HTTPException(403, "closed")
-        item = store.slide(conn, sid) if row["current_slide_id"] == sid else None
+        # Live: only the presenter's current slide takes answers. Self-paced: any of its slides.
+        self_paced = row["mode"] == "self"
+        item = store.slide(conn, sid) if self_paced or row["current_slide_id"] == sid else None
         if item is None or item["presentation_id"] != row["id"]:
             raise HTTPException(409, "not_current")
+        if self_paced and is_quiz(item) and store.submitted(conn, row["id"], device):
+            raise HTTPException(409, "submitted")
         if not item["voting_open"]:
             raise HTTPException(409, "voting_closed")
         try:
@@ -149,3 +154,47 @@ def respond(code: str, request: Request, payload: Any = Body(None)) -> dict[str,
             (sid, device, db.dumps(value), stamp, stamp))
         conn.execute("INSERT INTO requests (uuid, created_at) VALUES (?, ?)", (rid, stamp))
     return {"ok": True, "duplicate": False}
+
+
+def _self_paced(request: Request, conn: Any, code: str, ip: str) -> Any:
+    row = _find(request, conn, code, ip)
+    if row["mode"] != "self":
+        raise HTTPException(409, "not_self_paced")
+    return row
+
+
+@router.get("/p/{code}/answers")
+def answers(code: str, request: Request, d: str = "") -> dict[str, Any]:
+    """Everything this device answered in a self-paced presentation, and its test result once
+    handed in. A phone that reloads or comes back picks up where it was."""
+    ip = guard_lookup(request)
+    device = as_uuid(d)
+    if device is None:
+        raise HTTPException(422, "invalid")
+    with db.reading() as conn:
+        row = _self_paced(request, conn, code, ip)
+        rows = conn.execute(
+            "SELECT r.slide_id, r.value FROM responses r JOIN slides s ON s.id = r.slide_id "
+            "WHERE s.presentation_id = ? AND r.device = ?", (row["id"], device)).fetchall()
+        done = store.submitted(conn, row["id"], device)
+        result = store.score(conn, row["id"], device) if done else None
+    return {"answers": {str(r["slide_id"]): db.loads(r["value"], None) for r in rows},
+            "submitted": done, "score": result}
+
+
+@router.post("/p/{code}/submit")
+def submit(code: str, request: Request, payload: Any = Body(None)) -> dict[str, Any]:
+    """Hand in the test: its answers lock and the score is returned. Safe to repeat."""
+    ip = guard_lookup(request)
+    if not request.app.state.write_limiter.allow(ip):
+        raise HTTPException(429, "rate_limited")
+    device = as_uuid(payload.get("device")) if isinstance(payload, dict) else None
+    if device is None:
+        raise HTTPException(422, "invalid")
+    with db.writing() as conn:
+        row = _self_paced(request, conn, code, ip)
+        if row["status"] != "open" and not store.submitted(conn, row["id"], device):
+            raise HTTPException(403, "closed")
+        conn.execute("INSERT OR IGNORE INTO handins (presentation_id, device, created_at) "
+                     "VALUES (?, ?, ?)", (row["id"], device, db.now()))
+        return store.score(conn, row["id"], device)

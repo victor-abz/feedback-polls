@@ -229,6 +229,12 @@ function mountSettings(root, pres) {
       .map(([v, label, note]) => h("label", { class: "ad-radio" },
         h("input", { type: "radio", class: "radio radio-sm", name: "set-status", value: v, checked: pres.status === v }),
         h("span", {}, label, h("span", { class: "ad-note" }, ` · ${note}`)))));
+  const modeSet = h("fieldset", { class: "ad-radios", "data-testid": "settings-mode" }, h("legend", { class: "ed-label" }, "Pace"),
+    [["live", "Live", "You move the slides; phones follow the screen."],
+      ["self", "Self-paced", "Each person goes through all slides on their own phone. Slides with a correct answer become a test at the end, handed in once and scored on the phone."]]
+      .map(([v, label, note]) => h("label", { class: "ad-radio" },
+        h("input", { type: "radio", class: "radio radio-sm", name: "set-mode", value: v, checked: (pres.mode || "live") === v }),
+        h("span", {}, label, h("span", { class: "ad-note" }, ` · ${note}`)))));
   const state = h("span", { class: "ed-fstate", "aria-live": "polite" });
   const error = h("p", { class: "ed-error", role: "alert" });
   const save = h("button", { type: "submit", class: "btn btn-primary btn-sm" }, "Save settings");
@@ -239,6 +245,7 @@ function mountSettings(root, pres) {
     h("div", { class: "ed-field" }, h("label", { class: "ed-label", for: "set-accent" }, "Accent colour"),
       h("div", { class: "ad-colourrow" }, colour, colourNote, reset),
       h("span", { class: "ed-hint" }, "Used for buttons on phones and for the leading answer on the screen.")),
+    modeSet,
     statusSet,
     h("div", { class: "sc-foot" }, save, state, error));
 
@@ -246,9 +253,11 @@ function mountSettings(root, pres) {
     title: title.value.trim(),
     languages: pickedLangs(form, "set-langs"),
     accent,
+    mode: (form.querySelector('input[name="set-mode"]:checked') || {}).value || saved.mode || "live",
     status: (form.querySelector('input[name="set-status"]:checked') || {}).value || saved.status,
   });
-  const base = () => ({ title: saved.title || "", languages: saved.languages || ["en", "rw"], accent: saved.accent || "", status: saved.status });
+  const base = () => ({ title: saved.title || "", languages: saved.languages || ["en", "rw"], accent: saved.accent || "",
+    mode: saved.mode || "live", status: saved.status });
   const diff = () => {
     const now = collect();
     const was = base();

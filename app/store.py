@@ -10,13 +10,15 @@ from typing import Any
 
 from . import db
 from .config import Settings
-from .slides import LANGS, LIMITS, Invalid, parse, phone_view
+from .slides import LANGS, LIMITS, Invalid, is_quiz, is_right, parse, phone_view
 
 logger = logging.getLogger(__name__)
 
 CODE_RE = re.compile(r"^\d{6}$")
 HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 STATUSES = ("open", "closed")
+# live: phones follow the presenter's slide. self: each person goes through every slide alone.
+MODES = ("live", "self")
 
 
 # --- input checks ---------------------------------------------------------------------------
@@ -48,6 +50,12 @@ def clean_accent(value: Any) -> str:
 def clean_status(value: Any) -> str:
     if value not in STATUSES:
         raise Invalid("invalid_status")
+    return str(value)
+
+
+def clean_mode(value: Any) -> str:
+    if value not in MODES:
+        raise Invalid("invalid_mode")
     return str(value)
 
 
@@ -133,7 +141,8 @@ def presentation(conn: sqlite3.Connection, row: sqlite3.Row, settings: Settings)
     counts = response_counts(conn, row["id"])
     return {"id": row["id"], "code": row["code"], "title": row["title"],
             "languages": languages(row["languages"]), "accent": row["accent"],
-            "status": row["status"], "current_slide_id": row["current_slide_id"],
+            "status": row["status"], "mode": row["mode"],
+            "current_slide_id": row["current_slide_id"],
             "results_visible": bool(row["results_visible"]), "v": row["v"],
             "join_url": settings.join_url(row["code"]),
             "created_at": row["created_at"], "updated_at": row["updated_at"],
@@ -159,13 +168,59 @@ def current_slide(conn: sqlite3.Connection, row: sqlite3.Row) -> tuple[dict[str,
 
 
 def phone_state(conn: sqlite3.Connection, row: sqlite3.Row) -> dict[str, Any]:
-    """The phone's whole view; `slide` is null in the lobby and when closed."""
-    state: dict[str, Any] = {"v": row["v"], "status": row["status"], "title": row["title"],
-                             "languages": languages(row["languages"]), "accent": row["accent"],
-                             "slide": None}
+    """The phone's whole view; `slide` is null in the lobby and when closed.
+
+    A self-paced presentation sends every slide in `slides` instead of one current slide.
+    """
+    state: dict[str, Any] = {"v": row["v"], "status": row["status"], "mode": row["mode"],
+                             "title": row["title"], "languages": languages(row["languages"]),
+                             "accent": row["accent"], "slide": None}
     if row["status"] != "open":
+        return state
+    if row["mode"] == "self":
+        items = slides_of(conn, row["id"])
+        state["slides"] = [phone_view(s, s["position"], len(items)) for s in items]
         return state
     item, total = current_slide(conn, row)
     if item is not None:
         state["slide"] = phone_view(item, item["position"], total)
     return state
+
+
+def submitted(conn: sqlite3.Connection, pid: int, device: str) -> bool:
+    return conn.execute("SELECT 1 FROM handins WHERE presentation_id = ? AND device = ?",
+                        (pid, device)).fetchone() is not None
+
+
+def score(conn: sqlite3.Connection, pid: int, device: str) -> dict[str, Any]:
+    """One device's test result, marked against the current answer keys."""
+    quiz = [s for s in slides_of(conn, pid) if is_quiz(s)]
+    answers = {r["slide_id"]: db.loads(r["value"], None) for r in conn.execute(
+        "SELECT r.slide_id, r.value FROM responses r JOIN slides s ON s.id = r.slide_id "
+        "WHERE s.presentation_id = ? AND r.device = ?", (pid, device))}
+    items = [{"slide_id": s["id"], "answered": s["id"] in answers,
+              "right": s["id"] in answers and is_right(s, answers[s["id"]])} for s in quiz]
+    return {"correct": sum(1 for i in items if i["right"]), "total": len(quiz), "items": items}
+
+
+def scores(conn: sqlite3.Connection, pid: int) -> dict[str, Any]:
+    """Every submitted test's mark, for the organiser; no device ids leave the server."""
+    quiz = [s for s in slides_of(conn, pid) if is_quiz(s)]
+    devices = [r[0] for r in conn.execute(
+        "SELECT device FROM handins WHERE presentation_id = ?", (pid,))]
+    marks = [0] * len(devices)
+    if quiz and devices:
+        by_slide = {s["id"]: s for s in quiz}
+        index = {d: i for i, d in enumerate(devices)}
+        holes = ",".join("?" * len(by_slide))
+        rows = conn.execute(f"SELECT r.slide_id, r.device, r.value FROM responses r JOIN "
+                            f"handins u ON u.device = r.device AND u.presentation_id = ? "
+                            f"WHERE r.slide_id IN ({holes})", (pid, *by_slide))
+        for r in rows:
+            if is_right(by_slide[r["slide_id"]], db.loads(r["value"], None)):
+                marks[index[r["device"]]] += 1
+    spread = [0] * (len(quiz) + 1)
+    for m in marks:
+        spread[m] += 1
+    return {"total": len(quiz), "submitted": len(devices), "spread": spread,
+            "average": round(sum(marks) / len(marks), 2) if marks else None}

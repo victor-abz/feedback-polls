@@ -51,7 +51,7 @@ def test_state_lobby_slide_and_closed(admin: TestClient, phone: TestClient) -> N
     second = add_slide(admin, pid, "multiple_choice", settings={"max_choices": 2})
     lobby = state(phone, code)
     assert lobby["slide"] is None and lobby["status"] == "open"
-    assert set(lobby) == {"v", "status", "title", "languages", "accent", "slide"}
+    assert set(lobby) == {"v", "status", "mode", "title", "languages", "accent", "slide"}
 
     control(admin, pid, slide_id=second["id"])
     view = state(phone, code)
@@ -62,7 +62,7 @@ def test_state_lobby_slide_and_closed(admin: TestClient, phone: TestClient) -> N
     assert slide["settings"] == {"max_choices": 2}
     assert [o["en"] for o in slide["options"]] == ["Red", "Blue", "Green"]
     assert set(slide) == {"id", "type", "index", "total", "text", "help", "options", "settings",
-                          "voting_open"}
+                          "voting_open", "quiz"}
 
     control(admin, pid, slide_id=first["id"])
     assert state(phone, code)["slide"]["index"] == 1

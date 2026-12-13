@@ -157,6 +157,7 @@ export function mountSlides(root, { pres, meta, onCount }) {
     if (CHOICE.has(type)) {
       fields.push(h("fieldset", { class: "ed-group" }, h("legend", { class: "ed-label" }, "Options"),
         h("p", { class: "ed-hint" }, `${L.options_min} to ${L.options_max} options. Press Enter in an option to add the next one.`),
+        h("p", { class: "ed-hint" }, "To make this a test question, tick the correct answer. In a self-paced presentation, test questions come after the poll and are scored on the phone."),
         optList, h("div", { class: "op-foot" }, addOptBtn, optNote)));
     }
 
@@ -207,6 +208,7 @@ export function mountSlides(root, { pres, meta, onCount }) {
         r.num.textContent = String(i + 1);
         r.en.setAttribute("aria-label", `Option ${i + 1} in English`);
         r.rw.setAttribute("aria-label", `Option ${i + 1} in Kinyarwanda`);
+        r.ok.setAttribute("aria-label", `Option ${i + 1} is a correct answer`);
         r.up.disabled = i === 0;
         r.down.disabled = i === rows.length - 1;
         r.del.disabled = rows.length <= L.options_min;
@@ -216,8 +218,15 @@ export function mountSlides(root, { pres, meta, onCount }) {
       fillMaxChoices();
     }
 
-    function optionRow(opt) {
-      const row = { id: opt.id || null };
+    // New options get their id here, so a correct answer can point at them before the first save.
+    function newOptionId() {
+      let oid = "";
+      do { oid = `o${Math.random().toString(16).slice(2, 8).padEnd(6, "0")}`; } while (rows.some((r) => r.id === oid));
+      return oid;
+    }
+
+    function optionRow(opt, correct = false) {
+      const row = { id: opt.id || newOptionId() };
       row.num = h("span", { class: "op-num", "aria-hidden": "true" });
       row.en = h("input", { class: "input w-full ed-in", maxlength: String(L.option), lang: "en", "data-testid": "option-input",
         placeholder: "Option in English", value: opt.en || "" });
@@ -226,7 +235,13 @@ export function mountSlides(root, { pres, meta, onCount }) {
       row.up = iconBtn("arrowUp", "Move option up", () => moveOpt(row, -1));
       row.down = iconBtn("arrowDown", "Move option down", () => moveOpt(row, 1));
       row.del = iconBtn("close", "Remove option", () => removeOpt(row));
-      row.el = h("div", { class: "op-row" }, row.num, row.en, row.rw, h("div", { class: "op-tools" }, row.up, row.down, row.del));
+      row.ok = h("input", { type: "checkbox", class: "checkbox checkbox-xs checkbox-success", "data-testid": "option-correct", checked: correct });
+      row.ok.addEventListener("change", () => {
+        if (row.ok.checked && type === "single_choice") rows.forEach((r) => { if (r !== row) r.ok.checked = false; });
+      });
+      row.okLabel = h("label", { class: "op-ok", title: "Correct answer" }, row.ok, h("span", {}, "Correct"));
+      row.el = h("div", { class: "op-row" }, row.num, row.en, row.rw,
+        h("div", { class: "op-tools" }, row.okLabel, row.up, row.down, row.del));
       [row.en, row.rw].forEach((input) => input.addEventListener("keydown", (e) => {
         if (e.key !== "Enter" || e.isComposing || e.metaKey || e.ctrlKey) return;
         e.preventDefault();
@@ -235,8 +250,10 @@ export function mountSlides(root, { pres, meta, onCount }) {
       return row;
     }
 
-    function setOptions(options) {
-      rows = options.map(optionRow);
+    function setOptions(options, correct) {
+      const keys = new Set([].concat(correct || []));
+      rows = [];
+      options.forEach((o) => { rows.push(optionRow(o, !!o.id && keys.has(o.id))); });
       optList.replaceChildren(...rows.map((r) => r.el));
       renumber();
     }
@@ -297,7 +314,7 @@ export function mountSlides(root, { pres, meta, onCount }) {
       helpRw.value = (s.help && s.help.rw) || "";
       cEn.sync();
       cRw.sync();
-      if (CHOICE.has(type)) setOptions(s.options && s.options.length ? s.options : [{}, {}]);
+      if (CHOICE.has(type)) setOptions(s.options && s.options.length ? s.options : [{}, {}], settings.correct);
       if (maxChoices) fillMaxChoices(settings.max_choices == null ? "" : String(settings.max_choices));
       if (maxWords) maxWords.value = String(settings.max_words || L.max_words_default);
       if (maxLength) maxLength.value = String(settings.max_length || L.max_length_default);
@@ -319,10 +336,12 @@ export function mountSlides(root, { pres, meta, onCount }) {
       const pair = (a, b) => ({ en: a.value.trim(), rw: b.value.trim() });
       const out = { text: pair(textEn, textRw), help: pair(helpEn, helpRw) };
       if (CHOICE.has(type)) {
-        out.options = rows.map((r) => ({ ...(r.id ? { id: r.id } : {}), en: r.en.value.trim(), rw: r.rw.value.trim() }))
-          .filter((o) => o.en || o.rw);
+        const kept = rows.filter((r) => r.en.value.trim() || r.rw.value.trim());
+        out.options = kept.map((r) => ({ id: r.id, en: r.en.value.trim(), rw: r.rw.value.trim() }));
+        const right = kept.filter((r) => r.ok.checked).map((r) => r.id);
+        out.settings = { correct: type === "single_choice" ? (right[0] || null) : right };
       }
-      if (maxChoices) out.settings = { max_choices: maxChoices.value === "" ? null : Number(maxChoices.value) };
+      if (maxChoices) out.settings = { ...out.settings, max_choices: maxChoices.value === "" ? null : Number(maxChoices.value) };
       if (maxWords) out.settings = { max_words: Number(maxWords.value) };
       if (maxLength) out.settings = { max_length: Math.round(Number(maxLength.value)) };
       if (type === "scale_10") out.settings = { low_label: pair(scale.low_en, scale.low_rw), high_label: pair(scale.high_en, scale.high_rw) };
@@ -337,6 +356,11 @@ export function mountSlides(root, { pres, meta, onCount }) {
           return [blank ? blank.en : addOptBtn, `Give at least ${L.options_min} options a label.`];
         }
         if (v.options.length > L.options_max) return [addOptBtn, `Use at most ${L.options_max} options.`];
+        const right = [].concat(v.settings.correct || []);
+        const top = v.settings.max_choices;
+        if (type === "multiple_choice" && top != null && right.length > top) {
+          return [maxChoices, `You marked ${right.length} correct answers but people can choose only ${top}.`];
+        }
       }
       if (maxLength) {
         const n = v.settings.max_length;

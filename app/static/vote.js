@@ -2,6 +2,7 @@
 // The only identifier is a random device token kept in this browser.
 import { t, setLang, lang, savedLang, saveLang, paintStatic, pick, scaleLabel, load, store, drop, LANGS } from "./i18n.js";
 import { applyAccent } from "./accent.js";
+import { createSelfPaced } from "./self.js";
 
 const CODE = window.location.pathname.replace(/^\/+|\/+$/g, "");
 const POLL_MS = 2000;
@@ -163,7 +164,9 @@ function schedule(ms) {
 function nextDelay() {
   if (S.view === "gone") return GONE_MS;
   if (S.fails) return Math.min(POLL_MS * S.fails, HIDDEN_MS);
-  return document.hidden || S.view === "closed" ? HIDDEN_MS : POLL_MS;
+  // Self-paced: nobody moves the slides, so the page only checks for edits and the end.
+  const slow = document.hidden || S.view === "closed" || selfPaced.isActive();
+  return slow ? HIDDEN_MS : POLL_MS;
 }
 async function poll() {
   clearTimeout(pollTimer);
@@ -199,6 +202,13 @@ async function poll() {
 }
 
 function apply(data) {
+  if (data.mode === "self" && data.status === "open" && Array.isArray(data.slides)) {
+    S.info = data;
+    paintChrome();
+    selfPaced.apply(data);
+    return;
+  }
+  if (selfPaced.isActive()) { selfPaced.deactivate(); S.info = null; }
   const slide = data.status !== "closed" && data.slide && typeof data.slide === "object" ? data.slide : null;
   const target = data.status === "closed" ? "closed" : slide ? "slide" : "lobby";
   const sameSlide = (S.ui ? S.ui.slide.id : null) === (slide ? slide.id : null);
@@ -314,6 +324,11 @@ const maxChoices = (slide) => clampInt(slide.settings && slide.settings.max_choi
 const maxWords = (slide) => clampInt(slide.settings && slide.settings.max_words, 1, 5, 3);
 const maxLength = (slide) => clampInt(slide.settings && slide.settings.max_length, 20, 500, 280);
 
+// A test answer is locked once the test is handed in, like a slide whose voting is closed.
+const canVote = (slide) => slide.voting_open !== false && !selfPaced.locked(slide);
+const selfMode = () => !!(S.info && S.info.mode === "self");
+const sendLabel = () => t(selfMode() ? "save_next" : "send");
+
 // Widgets are rebuilt only when this changes; wording changes are painted in place.
 function widgetSig(slide) {
   if (slide.type === "single_choice" || slide.type === "multiple_choice") {
@@ -381,7 +396,7 @@ function updateSlide(slide) {
   }
   const wasOpen = ui.votingOpen;
   ui.slide = slide;
-  ui.votingOpen = slide.voting_open !== false;
+  ui.votingOpen = canVote(slide);
   const sig = widgetSig(slide);
   if (sig !== ui.sig) {
     // Options or limits changed: rebuild the input and carry over what still fits.
@@ -401,7 +416,7 @@ function updateSlide(slide) {
 }
 
 function buildSlide(slide) {
-  const ui = { slide, mode: "form", votingOpen: slide.voting_open !== false, sending: false, sends: 0,
+  const ui = { slide, mode: "form", votingOpen: canVote(slide), sending: false, sends: 0,
     mineSeq: 0, sentValue: null, errKey: "" };
   ui.kicker = h("p", { class: "kicker" });
   ui.heading = h("h2", { id: "q-text", class: "question", tabindex: "-1", "data-testid": "question" });
@@ -461,7 +476,8 @@ function paintSlide() {
   const s = ui.slide;
   const index = Number(s.index) || 0;
   const total = Number(s.total) || 0;
-  ui.kicker.textContent = index > 0 && total > 0 ? t("q_of", { n: index, total }) : "";
+  const of = index > 0 && total > 0 ? t("q_of", { n: index, total }) : "";
+  ui.kicker.textContent = s.section && of ? `${t(s.section)} · ${of}` : of;
   ui.kicker.hidden = !ui.kicker.textContent;
   const q = pick(s.text);
   setText(ui.heading, q);
@@ -474,13 +490,14 @@ function paintSlide() {
   const described = [ui.help.hidden ? "" : "q-help", ui.hint.hidden ? "" : "q-hint", "q-err"].filter(Boolean);
   ui.fieldset.setAttribute("aria-describedby", described.join(" "));
   ui.widget.paint(s);
-  ui.sendText.textContent = ui.sending ? t("sending") : t("send");
+  ui.sendText.textContent = ui.sending ? t("sending") : sendLabel();
   if (ui.errKey) ui.err.textContent = t(ui.errKey);
   ui.sentTitle.textContent = t("sent_title");
-  ui.changeHint.textContent = t("sent_change");
+  ui.changeHint.textContent = t(selfMode() ? (s.quiz ? "sent_change_test" : "sent_change_self") : "sent_change");
   ui.changeBtn.textContent = t("change");
-  ui.closedA.textContent = t("voting_closed");
-  ui.closedB.textContent = t("wait_next");
+  const handedIn = selfPaced.locked(s);
+  ui.closedA.textContent = t(handedIn ? "test_locked" : "voting_closed");
+  ui.closedB.textContent = handedIn ? "" : t(selfMode() ? "voting_closed_self" : "wait_next");
   if (ui.mode === "sent") paintSummary();
 }
 
@@ -580,7 +597,7 @@ async function post(body) {
 function setSending(ui, on) {
   ui.sending = on;
   ui.spinner.hidden = !on;
-  ui.sendText.textContent = on ? t("sending") : t("send");
+  ui.sendText.textContent = on ? t("sending") : sendLabel();
   if (on) ui.sendBtn.setAttribute("aria-disabled", "true");
   else ui.sendBtn.removeAttribute("aria-disabled");
 }
@@ -603,6 +620,7 @@ async function send() {
     ui.sentValue = value;
     ui.mode = "sent";
     renderMode(false);
+    if (selfPaced.isActive()) { selfPaced.sent(slideId); return; }
     ui.sentTitle.focus({ preventScroll: true });
     return;
   }
@@ -614,6 +632,7 @@ async function send() {
     showBanner(why === "not_current" || why === "voting_closed" || gone ? "moved_on" : "send_failed");
     return;
   }
+  if (why === "submitted") { selfPaced.refresh(); return; }
   if (why === "not_current" || gone) { showMoved(); poll(); return; }
   if (why === "voting_closed") {
     ui.votingOpen = false;
@@ -856,6 +875,12 @@ function textWidget(slide) {
     summary(v) { return { text: String(v), lang: lang() }; },
   };
 }
+
+// ---------- Self-paced ----------
+const selfPaced = createSelfPaced({
+  S, h, CODE, swap, messageCard, leaveSlide, showSlide, paintSlide, saveAnswer, fetchTimeout, errorDetail,
+  announce, showClosed, showLobby, device: () => DEVICE,
+});
 
 // ---------- Start ----------
 function start() {

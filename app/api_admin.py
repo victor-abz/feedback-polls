@@ -12,7 +12,7 @@ from fastapi.responses import Response
 from . import db, store
 from .config import Settings
 from .security import require_admin
-from .slides import LIMITS, TYPES, Invalid, clean_slide
+from .slides import LIMITS, TYPES, Invalid, clean_slide, is_quiz
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/admin/api", dependencies=[Depends(require_admin)])
@@ -102,11 +102,20 @@ def read_presentation(pid: int, request: Request) -> dict[str, Any]:
         return store.presentation(conn, get_presentation(conn, pid), config(request))
 
 
+@router.get("/presentations/{pid}/scores")
+def read_scores(pid: int) -> dict[str, Any]:
+    """How the handed-in tests scored: a count per mark, no device ids."""
+    with db.reading() as conn:
+        get_presentation(conn, pid)
+        return store.scores(conn, pid)
+
+
 @router.put("/presentations/{pid}")
 def update_presentation(pid: int, request: Request, payload: Any = Body(None)) -> dict[str, Any]:
     data = body(payload)
     checks = {"title": store.clean_title, "languages": store.clean_languages,
-              "accent": store.clean_accent, "status": store.clean_status}
+              "accent": store.clean_accent, "status": store.clean_status,
+              "mode": store.clean_mode}
     with db.writing() as conn:
         row = get_presentation(conn, pid)
         try:
@@ -141,9 +150,10 @@ def duplicate_presentation(pid: int, request: Request) -> dict[str, Any]:
         code = store.new_code(conn)
         title = row["title"][: LIMITS["title"] - len(" (copy)")].rstrip() + " (copy)"
         cur = conn.execute(
-            "INSERT INTO presentations (code, title, languages, accent, results_visible,"
-            " created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (code, title, row["languages"], row["accent"], row["results_visible"], stamp, stamp))
+            "INSERT INTO presentations (code, title, languages, accent, mode, results_visible,"
+            " created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (code, title, row["languages"], row["accent"], row["mode"], row["results_visible"],
+             stamp, stamp))
         new_id = int(cur.lastrowid or 0)
         for item in store.slides_of(conn, pid):
             store.insert_slide(conn, new_id, item["position"], item)
@@ -159,6 +169,7 @@ def reset_presentation(pid: int, request: Request) -> dict[str, Any]:
         get_presentation(conn, pid)
         gone = conn.execute("DELETE FROM responses WHERE slide_id IN "
                             "(SELECT id FROM slides WHERE presentation_id = ?)", (pid,)).rowcount
+        conn.execute("DELETE FROM handins WHERE presentation_id = ?", (pid,))
         conn.execute("UPDATE slides SET voting_open = 1 WHERE presentation_id = ?", (pid,))
         conn.execute("UPDATE presentations SET current_slide_id = NULL WHERE id = ?", (pid,))
         store.bump(conn, pid)
@@ -240,7 +251,11 @@ def move_slide(sid: int, request: Request, payload: Any = Body(None)) -> dict[st
 @router.post("/slides/{sid}/reset")
 def reset_slide(sid: int) -> dict[str, Any]:
     with db.writing() as conn:
-        pid = get_slide(conn, sid)["presentation_id"]
+        item = get_slide(conn, sid)
+        pid = item["presentation_id"]
         conn.execute("DELETE FROM responses WHERE slide_id = ?", (sid,))
+        if is_quiz(item):
+            # The test question starts over, so hand-ins made before it no longer hold.
+            conn.execute("DELETE FROM handins WHERE presentation_id = ?", (pid,))
         store.bump(conn, pid)
         return _admin_slide(conn, sid)

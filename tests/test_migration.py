@@ -57,7 +57,7 @@ INSERT INTO requests (uuid, event_id, kind, created_at)
 INSERT INTO meta (key, value) VALUES ('seeded', '1');
 """
 
-NEW_TABLES = {"meta", "presentations", "slides", "responses", "requests"}
+NEW_TABLES = {"meta", "presentations", "slides", "responses", "handins", "requests"}
 LEGACY_ONLY = {"events", "questions", "participants", "submissions", "answers"}
 
 

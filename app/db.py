@@ -59,6 +59,14 @@ CREATE TABLE IF NOT EXISTS responses (
     updated_at TEXT NOT NULL,
     UNIQUE (slide_id, device)
 );
+-- A device that handed in the test of a self-paced presentation. The score is worked out from
+-- its answers each time, so a corrected answer key re-marks every submission.
+CREATE TABLE IF NOT EXISTS handins (
+    presentation_id INTEGER NOT NULL REFERENCES presentations(id) ON DELETE CASCADE,
+    device TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (presentation_id, device)
+);
 CREATE TABLE IF NOT EXISTS requests (
     uuid TEXT PRIMARY KEY,
     created_at TEXT NOT NULL
@@ -167,6 +175,7 @@ def init(path: Path, uploads: Path | None = None) -> None:
                 _migrate(conn)
             else:
                 conn.executescript(TABLES)
+            _add_columns(conn)
             cutoff = (datetime.now(UTC) - REQUEST_TTL).strftime("%Y-%m-%dT%H:%M:%SZ")
             pruned = conn.execute("DELETE FROM requests WHERE created_at < ?", (cutoff,)).rowcount
             if pruned:
@@ -176,6 +185,14 @@ def init(path: Path, uploads: Path | None = None) -> None:
         _path = path
     if uploads is not None:
         _tidy_uploads(uploads)
+
+
+def _add_columns(conn: sqlite3.Connection) -> None:
+    """Columns added after schema 2 shipped; each ALTER runs once."""
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(presentations)")}
+    if "mode" not in cols:
+        conn.execute("ALTER TABLE presentations ADD COLUMN mode TEXT NOT NULL DEFAULT 'live'")
+        logger.info("added presentations.mode")
 
 
 def _open() -> sqlite3.Connection:

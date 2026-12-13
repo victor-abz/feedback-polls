@@ -294,7 +294,7 @@ def delete_in_ui(page: Page) -> None:
 def main() -> int:
     SHOTS.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=False, slow_mo=40)
+        browser = pw.chromium.launch(channel=os.environ.get("FB_CHANNEL") or None, headless=False, slow_mo=40)
         admin_ctx = browser.new_context(viewport={"width": 1440, "height": 900})
         admin_page = watch(admin_ctx.new_page(), "admin")
         admin_page.goto(f"{BASE}/admin")
